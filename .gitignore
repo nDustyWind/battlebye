@@ -1,0 +1,11 @@
+# Machine-specific generated config (contains local paths)
+battlebye.config.json
+
+# Backups of edited files (serverDZ.cfg, localconfig.vdf, ...)
+backups/
+*.bak
+
+# Logs / scratch
+*.log
+*.RPT
+*.ADM
