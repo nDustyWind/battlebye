@@ -1,110 +1,99 @@
-<div align="center">
-
 # BattleBye
 
-**One command to run a local, BattlEye-free DayZ server + client on Windows.**
+Run a local, BattlEye-free DayZ server and client on Windows with one command.
+Meant for mod development, offline testing, and debugging on DayZ servers you
+host yourself.
 
-For mod development, offline testing, and debugging on DayZ servers *you* host.
+BattleBye sets up a local DayZ dedicated server with BattlEye turned off, then
+launches your DayZ client without the BattlEye wrapper and connects the two. The
+result is a plain `DayZ_x64.exe` running your own world, which is handy for
+iterating on mods, testing missions, or attaching ordinary debugging tools.
 
-</div>
+It finds your Steam, DayZ, and DayZ Server installs automatically (across every
+Steam library folder), so there's nothing to edit by hand on a new machine.
 
----
+## Scope
 
-BattleBye configures a **local** DayZ dedicated server with BattlEye disabled and
-launches your DayZ client without the BattlEye wrapper, then auto-connects the
-two. You get a clean, standard `DayZ_x64.exe` running your own world — ideal for
-iterating on mods, testing missions, or debugging with ordinary developer tools.
+BattleBye only wraps mechanisms Bohemia already provides: the server's
+`BattleEye = 0;` config switch and DayZ's `-noLauncher` launch flag. Nothing is
+patched, hooked, or injected.
 
-It auto-detects your Steam, DayZ, and DayZ Server installs across every Steam
-library folder, so it works on a fresh PC with zero manual path editing.
-
-## What this is — and isn't
-
-- ✅ A convenience wrapper around **Bohemia's own supported mechanisms**: the
-  server's `BattleEye = 0;` config switch and DayZ's stock `-noLauncher` launch
-  flag.
-- ✅ Scoped to **servers you run**. A BattlEye-disabled server simply doesn't run
-  BattlEye; nothing is patched, hooked, or injected.
-- ❌ **Not** a way to bypass BattlEye on official or community online servers. A
-  client launched without BattlEye cannot connect to a server that requires it —
-  that's enforced server-side, and BattleBye doesn't change that.
-
-Use it for local development and testing. Don't use it to gain an advantage on
-servers you don't control.
+It only affects servers you run. A server with BattlEye disabled just doesn't run
+BattlEye. It is not a way around BattlEye on servers that require it: a client
+started without BattlEye cannot connect to one, and that check lives on the
+server, not here. Use it on your own servers for development and testing.
 
 ## Requirements
 
-- Windows 10/11 with **Steam** (installed and logged in)
-- **DayZ** (Steam app 221100)
-- **DayZ Server** (Steam app 223350 — a free Tool in your Steam library)
-- PowerShell 5.1+ (ships with Windows) or PowerShell 7
+- Windows 10/11 with Steam installed and logged in
+- DayZ (Steam app 221100)
+- DayZ Server (Steam app 223350, a free Tool in your Steam library)
+- PowerShell 5.1 (built into Windows) or PowerShell 7
 
-## Quick start
+## Usage
 
 ```powershell
-# 1. Configure this machine (one time)
+# one-time setup
 powershell -ExecutionPolicy Bypass -File install.ps1
 
-# 2. Start a session (server + BattlEye-free client)
+# start a session (server + client)
 powershell -ExecutionPolicy Bypass -File Start-BattleBye.ps1
 ```
 
-After install you also get a **BattleBye** desktop shortcut that runs step 2.
+`install.ps1` also drops a BattleBye desktop shortcut that runs the second step.
 
-## How it works
-
-1. **`install.ps1`**
-   - Finds Steam and your DayZ + DayZ Server installs (reads
-     `libraryfolders.vdf` and each app's manifest — handles installs on any
-     drive).
-   - Sets `BattleEye = 0;` in the server's `serverDZ.cfg`.
-   - Sets the DayZ client's **Steam Launch Options** to
-     `-noLauncher -nobattleye -connect=127.0.0.1 -port=<port> "-mod=…"`.
-   - Keeps client and server mod lists in sync automatically from the server's
-     `@mod` folders.
-   - **Backs up every file it edits** to `backups/` before changing it.
-
-2. **`Start-BattleBye.ps1`**
-   - Starts the local server (or reuses a running one).
-   - Waits until the mission is actually loaded (`Module: Mission;` appears in
-     the server log) — the moment the server accepts logins.
-   - Launches the client **through Steam** (`steam://run/221100`) so it receives
-     a valid Steam session, with `-noLauncher` skipping the BattlEye wrapper.
-
-See [`docs/how-it-works.md`](docs/how-it-works.md) for the full technical story,
-including **why launching the game through Steam matters** (launching the raw
-`.exe` fails Steam authentication and the server kicks you with
-`WaitAuthPlayerLoginState`).
-
-## Options
+## What the scripts do
 
 `install.ps1`:
 
-| Switch | Effect |
-|---|---|
-| `-Port <n>` | Server/connect port (default `2302`). |
-| `-ServerDir <path>` / `-ClientDir <path>` | Override auto-detection. |
-| `-Force` | Close Steam automatically when writing Launch Options. |
-| `-SkipLaunchOptions` | Configure everything else; set Launch Options yourself. |
+- Locates Steam and the DayZ + DayZ Server installs by reading
+  `libraryfolders.vdf` and each app manifest, so installs on any drive are found.
+- Sets `BattleEye = 0;` in the server's `serverDZ.cfg`.
+- Sets the DayZ client's Steam Launch Options to
+  `-noLauncher -nobattleye -connect=127.0.0.1 -port=<port> "-mod=..."`.
+- Builds the mod list from the server's `@mod` folders so client and server stay
+  in sync.
+- Backs up every file it touches to `backups/` first.
 
 `Start-BattleBye.ps1`:
 
+- Starts the local server, or reuses one that's already running.
+- Waits until the mission has loaded (`Module: Mission;` in the server log),
+  which is when the server starts accepting logins.
+- Launches the client through Steam (`steam://run/221100`) so the Steam session
+  is valid, with `-noLauncher` skipping the BattlEye wrapper.
+
+The reason the client has to go through Steam, rather than running the exe
+directly, is covered in [docs/how-it-works.md](docs/how-it-works.md).
+
+## Options
+
+install.ps1:
+
 | Switch | Effect |
 |---|---|
-| `-NoClient` | Start the server and wait until live, then stop. |
-| `-NoServer` | Don't manage the server; just launch the client. |
-| `-TimeoutSec <n>` | How long to wait for the server (default `600`). |
+| `-Port <n>` | Server/connect port (default 2302). |
+| `-ServerDir <path>` / `-ClientDir <path>` | Override auto-detection. |
+| `-Force` | Close Steam automatically when writing Launch Options. |
+| `-SkipLaunchOptions` | Configure everything else and set Launch Options yourself. |
 
-## Verify it worked
+Start-BattleBye.ps1:
 
-In Task Manager you should see **`DayZ_x64.exe`** running, and **no**
-`DayZ_BE.exe` or `BEService.exe`. If `BEService`/BEDaisy isn't running, BattlEye
-is off.
+| Switch | Effect |
+|---|---|
+| `-NoClient` | Start the server and wait until it's live, then stop. |
+| `-NoServer` | Don't manage the server, just launch the client. |
+| `-TimeoutSec <n>` | How long to wait for the server (default 600). |
 
-## Uninstall / revert
+## Checking it worked
+
+Task Manager should show `DayZ_x64.exe` with no `DayZ_BE.exe` and no
+`BEService.exe`. If `BEService`/BEDaisy isn't running, BattlEye is off.
+
+## Reverting
 
 Restore the timestamped copies from `backups/` over `serverDZ.cfg` and (with
-Steam closed) `localconfig.vdf`, or simply clear the DayZ Launch Options in Steam
+Steam closed) `localconfig.vdf`, or just clear the DayZ Launch Options in Steam
 and set `BattleEye = 1;` again.
 
 ## Docs
@@ -114,10 +103,10 @@ and set `BattleEye = 1;` again.
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE).
 
 ## Disclaimer
 
-BattleBye is an independent project and is not affiliated with Bohemia
-Interactive or BattlEye. "DayZ" and "BattlEye" are trademarks of their
-respective owners. Use it only on servers you own or are authorized to modify.
+Independent project, not affiliated with Bohemia Interactive or BattlEye. "DayZ"
+and "BattlEye" are trademarks of their respective owners. Use it only on servers
+you own or are authorized to modify.
